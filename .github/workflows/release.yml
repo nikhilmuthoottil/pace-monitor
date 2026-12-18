@@ -1,0 +1,23 @@
+# When a new built app is pushed to dist/, publish it as the latest release.
+# The watch app reads releases/latest/download/update.json and offers the update.
+name: Publish update
+on:
+  push:
+    branches: [main]
+    paths: ['dist/update.json']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME=$(jq -r .versionName dist/update.json)
+          NOTES=$(jq -r .notes dist/update.json)
+          TAG="v$NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG already published"; exit 0; fi
+          gh release create "$TAG" dist/NikhilPaceMonitor.apk dist/update.json --title "$TAG" --notes "$NOTES" --latest

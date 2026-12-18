@@ -2,6 +2,7 @@ build/
 .gradle/
 local.properties
 *.apk
+!dist/*.apk
 *.keystore
 *.jks
 testdata/
