@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'coach.pace'
+  compileSdk 35
+  defaultConfig { applicationId 'coach.pace.watch'; minSdk 30; targetSdk 34; versionCode 11; versionName '5.1' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
