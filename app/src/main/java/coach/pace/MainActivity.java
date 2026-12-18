@@ -17,6 +17,7 @@ import android.os.VibratorManager;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -153,6 +154,7 @@ public class MainActivity extends Activity {
         TextView sh = text("Settings", 14, INK, true); sh.setPadding(0, dp(14), 0, 0);
         root.addView(sh);
         for (Object[] s : Settings.ALL) if ((Boolean) s[7]) stepper(s, root);
+        formSetting();
         LinearLayout more = new LinearLayout(this);
         more.setOrientation(LinearLayout.VERTICAL);
         more.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -169,10 +171,47 @@ public class MainActivity extends Activity {
         Button test = button("Test the three vibrations", CARD, INK);
         test.setOnClickListener(v -> testBuzz());
         root.addView(test);
-        root.addView(text("No audio is saved or sent. The app only goes online to look for its own updates on GitHub.", 11, MUTE, false));
+        root.addView(text("No audio and no words are saved or sent. The app goes online only to look for its own updates on GitHub and, if you set a form, to send the 7 session numbers to it.", 11, MUTE, false));
 
         showMode();
         showHistory();
+    }
+
+    private TextView formStatus;
+
+    /** One setting: where to send the session numbers. Stored only on this watch. Empty means nothing is sent. */
+    private void formSetting() {
+        Sender snd = new Sender(CoachService.prefs(this));
+        TextView l = text("Send session numbers to", 12, MUTE, false); l.setPadding(0, dp(10), 0, 0);
+        root.addView(l);
+        formStatus = text(snd.status(), 12, INK, false);
+        root.addView(formStatus);
+        EditText in = new EditText(this);
+        in.setHint("forms.gle/...");
+        in.setSingleLine(true);
+        in.setTextColor(INK); in.setHintTextColor(MUTE); in.setTextSize(13);
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        in.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(in);
+        Button save = button("Save form link", CARD, INK);
+        Button clear = button("Stop sending", CARD, INK);
+        clear.setVisibility(snd.isSet() ? View.VISIBLE : View.GONE);
+        save.setOnClickListener(v -> {
+            String typed = in.getText().toString();
+            if (typed.trim().isEmpty()) return;
+            formStatus.setText("Checking the form");
+            new Thread(() -> {
+                String msg = snd.setLink(typed);
+                h.post(() -> {
+                    formStatus.setText(msg);
+                    if (snd.isSet()) in.setText("");
+                    clear.setVisibility(snd.isSet() ? View.VISIBLE : View.GONE);
+                });
+            }).start();
+        });
+        clear.setOnClickListener(v -> { snd.clear(); formStatus.setText(snd.status()); clear.setVisibility(View.GONE); });
+        root.addView(save);
+        root.addView(clear);
     }
 
     private void testBuzz() {
@@ -284,6 +323,7 @@ public class MainActivity extends Activity {
                     if (st.calibrated()) mode = Coach.Mode.LISTEN;
                     showMode(); showHistory();
                     showCalm();
+                    h.postDelayed(() -> { if (formStatus != null) formStatus.setText(new Sender(CoachService.prefs(MainActivity.this)).status()); }, 5000);
                 }, 600);
             }
             wasRunning = on;
@@ -299,6 +339,12 @@ public class MainActivity extends Activity {
         String um = CoachService.prefs(this).getString("updateMsg", null);
         if (um != null) { msgTv.setText(um); CoachService.prefs(this).edit().remove("updateMsg").apply(); }
         checkForUpdate();
+        Sender snd = new Sender(CoachService.prefs(this));
+        if (snd.isSet() && !CoachService.running) new Thread(() -> {
+            snd.sendPending();
+            h.post(() -> { if (formStatus != null) formStatus.setText(snd.status()); });
+        }).start();
+        else if (formStatus != null) formStatus.setText(snd.status());
     }
 
     private int myVersion() {

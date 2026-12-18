@@ -225,5 +225,12 @@ public class CoachService extends Service implements SensorEventListener {
         for (int i = 0; i < Math.min(old.length, 199); i++) nh.append("\n").append(old[i]);
         p.edit().putString("history", nh.toString()).apply();
         endedAt = System.currentTimeMillis();
+
+        // Numbers only, to the user's own form, if one is set on this watch.
+        Sender snd = new Sender(p);
+        if (snd.isSet()) {
+            snd.queue(Sender.formValues(date, ms, avg, c));
+            new Thread(snd::sendPending, "pace-send").start();
+        }
     }
 }
